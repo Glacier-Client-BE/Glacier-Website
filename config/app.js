@@ -62,6 +62,10 @@
     creeperrange: 'fa-bomb',
   };
 
+  // Names as the client and the site write them; anything unknown falls back to its key.
+  const MODULE_NAMES = {"capephysics": "Cape Physics", "armorhud": "Armor HUD", "bowindicator": "Bow Indicator", "chat": "Chat", "chunkborder": "Chunk Border", "clockcompass": "Clock Compass", "coordinates": "Coordinates", "crosshairchanger": "Crosshair Changer", "dayevent": "Day Event", "daycounter": "Day Counter", "debughud": "Debug HUD", "directionhud": "Direction HUD", "expcalculator": "Exp Calculator", "forcecoords": "ForceCoords", "fpscounter": "FPS Counter", "hitbox": "Hitbox", "hitcolor": "Hit Color", "hotbar": "Hotbar", "hudpopup": "HUD Popup", "inventoryhud": "InventoryHUD", "itemcounter": "Item Counter", "lowdurability": "Low Durability", "mainhandhud": "Main Hand HUD", "mobileshortcuts": "Mobile Shortcuts", "offhandhud": "Offhand HUD", "playerlist": "Playerlist", "safezoneviewer": "Safe Zone Viewer", "saturationdisplaychanger": "Saturation Display Changer", "serverdisplay": "Server Display", "shinypotions": "Shiny Potions", "slotcounter": "Slot Counter", "speedometer": "Speedometer", "statushud": "Status HUD", "targethud": "Target HUD", "timerhud": "Timer HUD", "walkdistance": "Walk Distance", "waypointsplus": "Waypoints+", "chunkmap": "Chunk map", "itemcounters": "Item counters"};
+  const moduleName = (id) => MODULE_NAMES[id.toLowerCase().replace(/[^a-z]/g, '')] || id.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
   function moduleIcon(groupId) {
     const art = MODULE_ART[groupId];
     if (art) {
@@ -355,25 +359,51 @@
     return null;
   }
 
+  // Wide screens show the settings of one chosen module in their own column; narrower ones open them inside the card.
+  const wideMq = window.matchMedia('(min-width: 1180px)');
+  let focusGroup = null;
+  function groupBody(data, enabled) {
+    const sec = config[activeSection];
+    if (!enabled) return h('div', { class: 'group-locked' }, [h('i', { class: 'fas fa-lock', 'aria-hidden': 'true' }), h('p', { text: 'Turn this module on to change its settings' })]);
+    if (!data.children.length) return h('div', { class: 'group-locked' }, [h('p', { text: 'This module has no settings' })]);
+    const list = h('div', { class: 'controls-list' });
+    data.children.forEach((ck) => { const c = renderControl(activeSection, ck, sec[ck], true); if (c) list.appendChild(c); });
+    return list;
+  }
+  function renderSettings(groups) {
+    const panel = $('settingsPanel');
+    const ids = Object.keys(groups);
+    const show = wideMq.matches && ids.length > 0;
+    panel.hidden = !show;
+    if (!show) return;
+    const d = groups[focusGroup], sec = config[activeSection];
+    const body = $('settingsBody'), keep = body.scrollTop;
+    $('settingsTitle').textContent = moduleName(focusGroup);
+    body.innerHTML = '';
+    body.appendChild(groupBody(d, d.root ? sec[d.root] === true : true));
+    body.scrollTop = keep;
+  }
+
   function renderGroup(groupId, data) {
     const sec = config[activeSection];
+    const wide = wideMq.matches;
     const enabled = data.root ? sec[data.root] === true : true;
     // Enabled modules start expanded (like the reference customizer's cards); locked ones stay collapsed.
-    const open = expandedGroups[groupId] !== undefined ? !!expandedGroups[groupId] : enabled;
+    const open = !wide && (expandedGroups[groupId] !== undefined ? !!expandedGroups[groupId] : enabled);
 
-    const wrap = h('div', { class: 'group' + (open ? ' open' : ''), 'data-key': groupId });
+    const wrap = h('div', { class: 'group' + (open ? ' open' : '') + (wide && focusGroup === groupId ? ' selected' : ''), 'data-key': groupId });
     const head = h('div', { class: 'group-head', tabindex: '0' });
     const left = h('div', { class: 'group-head-left' });
 
     if (data.root) {
-      const tg = h('button', { class: 'toggle' + (enabled ? ' on' : ''), 'aria-label': 'Toggle ' + groupId.replace(/_/g, ' ') });
-      tg.addEventListener('click', (e) => { e.stopPropagation(); updateConfig([activeSection, data.root], !enabled, false, 'controls'); flashKey(groupId); });
+      const tg = h('button', { class: 'toggle' + (enabled ? ' on' : ''), 'aria-label': 'Toggle ' + moduleName(groupId) });
+      tg.addEventListener('click', (e) => { e.stopPropagation(); focusGroup = groupId; updateConfig([activeSection, data.root], !enabled, false, 'controls'); flashKey(groupId); });
       left.appendChild(tg);
     }
     left.appendChild(moduleIcon(groupId));
     left.appendChild(h('div', { class: 'group-meta' }, [
-      h('span', { class: 'group-name', text: groupId.replace(/_/g, ' ') }),
-      h('span', { class: 'group-count', text: data.children.length + ' ' + (data.children.length === 1 ? 'parameter' : 'parameters') }),
+      h('span', { class: 'group-name', text: moduleName(groupId) }),
+      h('span', { class: 'group-count', text: data.children.length + ' ' + (data.children.length === 1 ? 'setting' : 'settings') }),
     ]));
     head.appendChild(left);
     // Per-card reset (only offered once the card differs from its defaults).
@@ -381,7 +411,7 @@
     const cardKeys = (data.root ? [data.root] : []).concat(data.children);
     const modified = cardKeys.some((k) => JSON.stringify(sec[k]) !== JSON.stringify(def[k]));
     if (modified) {
-      const rb = h('button', { class: 'chip-btn group-reset', type: 'button', title: 'Reset ' + groupId.replace(/_/g, ' ') + ' to defaults', text: 'Reset' });
+      const rb = h('button', { class: 'chip-btn group-reset', type: 'button', title: 'Reset ' + moduleName(groupId) + ' to defaults', text: 'Reset' });
       rb.addEventListener('click', (e) => {
         e.stopPropagation();
         const next = clone(config[activeSection]);
@@ -393,7 +423,7 @@
       head.appendChild(rb);
     }
     head.appendChild(h('i', { class: 'fas fa-chevron-down group-chevron' }));
-    const toggleOpen = () => { expandedGroups[groupId] = !open; renderControls(); };
+    const toggleOpen = () => { focusGroup = groupId; if (!wide) expandedGroups[groupId] = !open; renderControls(); };
     head.addEventListener('click', toggleOpen);
     // The header is a div (it holds the enable switch), so it needs keyboard
     // handling of its own. Only keys pressed on the header itself count.
@@ -405,16 +435,7 @@
 
     if (open) {
       const body = h('div', { class: 'group-body anim-fade-in' });
-      if (enabled) {
-        const list = h('div', { class: 'controls-list' });
-        data.children.forEach((ck) => { const c = renderControl(activeSection, ck, sec[ck], true); if (c) list.appendChild(c); });
-        body.appendChild(list);
-      } else {
-        body.appendChild(h('div', { class: 'group-locked' }, [
-          h('i', { class: 'fas fa-lock' }),
-          h('p', { text: 'Enable module to customize' }),
-        ]));
-      }
+      body.appendChild(groupBody(data, enabled));
       wrap.appendChild(body);
     }
     return wrap;
@@ -462,12 +483,14 @@
     if (!sec) return;
 
     const { groups, standalones } = buildGroups();
+    if (!groups[focusGroup]) focusGroup = Object.keys(groups).find((id) => groups[id].root && sec[groups[id].root] === true && groups[id].children.length) || Object.keys(groups)[0] || null;
+    renderSettings(groups);
     const s = searchTerm.trim().toLowerCase();
 
     let groupEntries = Object.keys(groups).map((id) => [id, groups[id]]);
     let standaloneKeys = standalones.slice();
     if (s) {
-      groupEntries = groupEntries.filter(([id, d]) => id.toLowerCase().includes(s) || d.children.some((c) => c.toLowerCase().includes(s)));
+      groupEntries = groupEntries.filter(([id, d]) => id.toLowerCase().includes(s) || moduleName(id).toLowerCase().includes(s) || d.children.some((c) => c.toLowerCase().includes(s)));
       standaloneKeys = standaloneKeys.filter((k) => k.toLowerCase().includes(s));
     }
 
@@ -1132,7 +1155,7 @@
   }
   function flashKey(key) {
     const k = window.CSS && CSS.escape ? CSS.escape(key) : key;
-    flashControl(document.querySelector('#controlsList [data-key="' + k + '"]'));
+    flashControl(document.querySelector('.workspace [data-key="' + k + '"]'));
   }
 
   /* ── Mobile view switch ─────────────────────────────────────── */
@@ -1258,6 +1281,7 @@
   /* ── Wire up static controls ────────────────────────────────── */
   function init() {
     applyTheme(theme);
+    wideMq.addEventListener('change', () => renderControls());
     var yr = $('currentYear'); if (yr) yr.textContent = new Date().getFullYear();
     renderVersionTabs();
     renderSectionPills();

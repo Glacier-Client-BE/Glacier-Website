@@ -78,7 +78,7 @@ for (const htmlFile of htmlPages('.')) {
     const editorHtml = 'config/index.html';
     if (fs.existsSync(editorHtml)) {
         let html = fs.readFileSync(editorHtml, 'utf8');
-        for (const asset of ['css\\/styles\\.css', 'editor\\.css', 'config-data\\.js', 'app\\.js']) {
+        for (const asset of ['css\\/styles\\.css', 'editor\\.css', 'revamp\\.css', 'config-data\\.js', 'app\\.js']) {
             html = html.replace(new RegExp(`(${asset})(\\?v=[^"']*)?`, 'g'), `$1?v=${VERSION}`);
         }
         fs.writeFileSync(editorHtml, html);

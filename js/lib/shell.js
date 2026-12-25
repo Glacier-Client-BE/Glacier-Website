@@ -16,56 +16,35 @@ export function snack(html, ms = 7000) {
 }
 
 function theme() {
-  const root = document.documentElement, btn = $('#themeToggle'), btn2 = $('#themeToggle2');
-  const paint = () => { if (btn) btn.innerHTML = root.getAttribute('data-theme') === 'light' ? MOON : SUN; };
-  paint();
-  const flip = () => {
-    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    root.setAttribute('data-theme', next);
-    store.set('gc-theme', next);
-    paint();
+  const root = document.documentElement, btns = $$('[data-theme-toggle]'), meta = $('meta[name="theme-color"]');
+  const paint = () => {
+    const light = root.getAttribute('data-theme') === 'light';
+    btns.forEach(b => { const i = $('i', b); if (i) i.outerHTML = light ? MOON : SUN; b.setAttribute('aria-label', light ? 'Switch to the dark theme' : 'Switch to the light theme'); });
+    if (meta) meta.content = light ? '#f5f6f8' : '#0a0b14';
   };
-  if (btn) btn.addEventListener('click', flip);
-  if (btn2) btn2.addEventListener('click', flip);
+  paint();
+  btns.forEach(b => b.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next); store.set('gc-theme', next); paint();
+  }));
 }
 
-function header() {
-  const h = $('.site-h');
-  if (h && 'IntersectionObserver' in window) {
-    const s = mk('i');
-    s.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:8px;pointer-events:none';
-    document.body.prepend(s);
-    new IntersectionObserver(([e]) => h.classList.toggle('scrolled', !e.isIntersecting)).observe(s);
-  }
+function toTop() {
   const top = $('.totop');
-  if (top) {
-    const on = () => top.classList.toggle('on', scrollY > 900);
-    addEventListener('scroll', on, { passive: true });
-    top.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
-    on();
-  }
+  if (!top) return;
+  const on = () => top.classList.toggle('on', scrollY > 900);
+  addEventListener('scroll', on, { passive: true });
+  top.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }));
+  on();
 }
 
-function current() {
-  const sec = document.body.dataset.sec || '';
-  $$('[data-nav]').forEach(a => { if (a.dataset.nav === sec) a.setAttribute('aria-current', 'page'); });
-}
-
-// Phones get a full-screen menu instead of a bottom bar.
 function menu() {
   const btn = $('#burger'), m = $('#menu');
   if (!btn || !m) return;
-  const set = on => {
-    m.classList.toggle('on', on);
-    btn.setAttribute('aria-expanded', String(on));
-    document.body.classList.toggle('lock', on);
-    if (on) { const f = $('a, button', m); f && f.focus(); } else btn.focus({ preventScroll: true });
-  };
-  btn.addEventListener('click', () => set(!m.classList.contains('on')));
-  $$('[data-menu-close]', m).forEach(b => b.addEventListener('click', () => set(false)));
-  m.addEventListener('click', e => { if (e.target.closest('a[href]')) set(false); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && m.classList.contains('on')) set(false); });
-  matchMedia('(min-width: 960px)').addEventListener('change', e => { if (e.matches) set(false); });
+  const set = on => { m.hidden = !on; btn.setAttribute('aria-expanded', String(on)); };
+  btn.addEventListener('click', () => set(m.hidden));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { set(false); btn.focus(); } });
+  matchMedia('(min-width: 961px)').addEventListener('change', e => { if (e.matches) set(false); });
 }
 
 function detectLang() {
@@ -96,24 +75,16 @@ function language() {
   const sel = $('#langSel');
   if (sel) { sel.value = start; sel.addEventListener('change', () => apply(sel.value)); }
   if (!root) return;
+  const close = () => { root.classList.remove('open'); trigger.setAttribute('aria-expanded', 'false'); };
   trigger.addEventListener('click', e => { e.stopPropagation(); const o = root.classList.toggle('open'); trigger.setAttribute('aria-expanded', String(o)); });
   menuEl.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     apply(b.dataset.value);
-    root.classList.remove('open');
-    trigger.setAttribute('aria-expanded', 'false');
+    close();
   });
-  document.addEventListener('click', e => { if (root.classList.contains('open') && !root.contains(e.target)) root.classList.remove('open'); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') root.classList.remove('open'); });
-}
-
-function reveals() {
-  const rv = $$('.rv');
-  if ('IntersectionObserver' in window && !reduce) {
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .1 });
-    rv.forEach((el, i) => { el.style.transitionDelay = (i % 3) * 80 + 'ms'; io.observe(el); });
-  } else rv.forEach(el => el.classList.add('in'));
+  document.addEventListener('click', e => { if (root.classList.contains('open') && !root.contains(e.target)) close(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 
 function copy() {
@@ -153,8 +124,19 @@ function staleCheck() {
   setInterval(() => { if (!document.hidden) check(); }, 15 * 60 * 1000);
 }
 
-// AdSense units load when they are close to the viewport.
-export function initShell() {
-  document.documentElement.classList.remove('nojs');
-  theme(); header(); current(); menu(); language(); reveals(); copy(); prefetch(); staleCheck();
+// Lets visitors reopen Google's consent message. The link only shows where Google says a choice applies.
+function adChoices() {
+  const links = $$('[data-ad-choices]');
+  if (!links.length) return;
+  window.googlefc = window.googlefc || {};
+  googlefc.callbackQueue = googlefc.callbackQueue || [];
+  googlefc.callbackQueue.push({ CONSENT_DATA_READY: () => {
+    if (typeof googlefc.showRevocationMessage !== 'function') return;
+    links.forEach(a => { a.hidden = false; a.addEventListener('click', e => { e.preventDefault(); googlefc.callbackQueue.push(googlefc.showRevocationMessage); }); });
+  } });
 }
+
+// One broken part must never take the rest of the page down with it.
+export function run(...parts) { for (const f of parts) { try { f(); } catch (e) { console.error(e); } } }
+
+export function initShell() { run(theme, toTop, menu, language, copy, prefetch, staleCheck, adChoices); }

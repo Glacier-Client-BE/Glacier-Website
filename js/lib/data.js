@@ -1,185 +1,162 @@
 // Live data: downloads page, stats, Discord presence, announcement bar. Everything reads the JSON that the workflows keep fresh.
-import { $, $$, mk, esc, json, nf, slug, liveDelta, monetize, store, reduce, tt, COUNTER_API, DISCORD_GUILD } from './util.js?v=20261115202833';
+import { $, $$, esc, json, nf, slug, liveDelta, monetize, store, tt, COUNTER_API, DISCORD_GUILD } from './util.js?v=20261115202833';
 import { snack } from './shell.js?v=20261115202833';
 
-const CHEV = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const MB = n => (n / 1048576).toFixed(1) + ' MB';
 let counts = {}, baseline = {};
+const liveCount = (key, base) => (Number(base) || 0) + (counts[key] != null ? liveDelta(counts, baseline, key) : 0);
+const exeOf = r => (r.assets || []).find(x => /\.exe$/i.test(x.name)) || (r.assets || [])[0];
 
-const btnClass = (name, primary) => (name === 'LootLabs' || name === 'Linkvertise' || name === 'Download') ? (primary ? 'btn p' : 'btn g') : 'btn g';
+// A download gate. Always a <button> with the address in data-go, so no script or prefetcher can follow it by itself.
+const gate = (label, url, key, cls) => `<button type="button" class="${cls}" data-go="${esc(url)}" data-dl="${esc(key || '')}">${label}</button>`;
 
-// LootLabs first, Linkvertise (or the plain download) second. "monetize" options hold a raw file URL that gets a fresh Linkvertise link.
-function buttons(opts, primary, key) {
+// LootLabs first, Linkvertise second. "monetize" options hold a raw file URL that gets a fresh Linkvertise link.
+function gates(opts, key, big) {
   const hasLoot = opts.some(o => o.name === 'LootLabs');
-  const sorted = [...opts].sort((a, b) => (b.name === 'LootLabs') - (a.name === 'LootLabs'));
-  return sorted.map((o, i) => {
-    const href = o.monetize ? monetize(o.url) : o.url;
-    const label = o.name === 'Download' ? (hasLoot ? 'Linkvertise' : tt('btn.download', 'Download')) : o.name;
-    return `<button type="button" class="${btnClass(o.name, primary && i === 0)}" data-go="${esc(href)}" data-dl="${esc(key || '')}">${label}</button>`;
+  return [...opts].sort((a, b) => (b.name === 'LootLabs') - (a.name === 'LootLabs')).map((o, i) => {
+    const label = o.name === 'Download' ? (hasLoot ? 'Linkvertise' : tt('btn.download', 'Download')) : esc(o.name);
+    const icon = big && i === 0 ? '<i class="fa-solid fa-download ico" aria-hidden="true"></i>' : '';
+    return gate(icon + label, o.monetize ? monetize(o.url) : o.url, key, big ? 'gl-btn big' + (i === 0 ? ' primary' : '') : 'gl-btn sm');
   }).join('');
 }
+const launcherOpts = r => {
+  const a = exeOf(r);
+  return a ? [...(a.loot_url ? [{ name: 'LootLabs', url: a.loot_url }] : []), { name: 'Linkvertise', url: a.browser_download_url, monetize: true }] : [];
+};
 
-function changelog(entries) {
-  if (!entries || !entries.length) return '';
-  const rows = entries.map(c => {
-    const title = c.title ? (tt('changelog.' + c.version + '.title', c.title)) : '';
-    const notes = c.notes.map((n, i) => `<li>${tt('changelog.' + c.version + '.note' + i, n)}</li>`).join('');
-    return `<div><b>${esc(c.version)}</b> <span class="mut">${esc(c.date || '')}</span>${title ? `<p>${title}</p>` : ''}<ul>${notes}</ul></div>`;
-  }).join('');
-  return `<details class="acc"><summary>${tt('dl.changelogLabel', 'Changelog')}${CHEV}</summary><div class="body">${rows}</div></details>`;
+const table = (cols, rows) => `<div class="scroll" tabindex="0"><table class="tb gates"><thead><tr>${cols.map(([c, w]) => `<th scope="col" style="width:${w}%">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(([h, ...r]) => `<tr><th scope="row">${h}</th>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const btns = x => `<span class="row g8">${x}</span>`;
+const fail = text => `<div class="gl-banner bad"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><b>${text}</b></div><button type="button" class="gl-btn sm" data-retry>${tt('empty.retry', 'Try again')}</button></div>`;
+const put = (id, htmlText) => { const el = $(id); if (el) el.innerHTML = htmlText; };
+
+function render(dl, rels) {
+  if (!$('#choose')) return;
+  if (dl) {
+    const latest = dl.clients.working[0];
+    put('#packGates', gates(latest.options, slug(latest), true));
+    const ext = list => table([['Extension', 26], ['What it does', 44], [tt('btn.download', 'Download'), 30]], list.map(e => [esc(e.version), esc((e.description || '').replace(/[.!]$/, '')), btns(gates(e.options || [], ''))]));
+    put('#extNow', ext(dl.extensions.working));
+    put('#extOld', ext(dl.extensions.legacy));
+    put('#packOld', table([['Version', 14], ['Released', 18], ['Size', 14], [tt('nav.downloads', 'Downloads'), 18], [tt('btn.download', 'Download'), 36]], dl.clients.legacy.map(c => [esc(c.version.replace(/^Glacier\s*/i, '')), esc(c.release || ''), esc(c.size || ''), nf(liveCount(slug(c), c.downloads)), btns(gates(c.options, slug(c)))])));
+  } else ['#packGates', '#extNow', '#extOld', '#packOld'].forEach(id => put(id, fail(tt('empty.downloads', 'Downloads are unavailable right now'))));
+  if (rels && rels.length) {
+    const gh = r => `https://github.com/Glacier-Client-BE/Glacier-Launcher/releases/tag/${encodeURIComponent(r.tag_name)}`;
+    put('#launcherGates', gates(launcherOpts(rels[0]), 'launcher', true));
+    const link = $('#launcherGh'); if (link) link.href = gh(rels[0]);
+    put('#launcherOld', table([['Version', 16], ['Released', 20], ['Size', 14], [tt('btn.download', 'Download'), 50]], rels.slice(1, 11).filter(exeOf).map(r => [esc(r.tag_name), esc(r.published_at.slice(0, 10)), MB(exeOf(r).size), btns(gates(launcherOpts(r), 'launcher') + `<a class="gl-btn sm ghost" href="${gh(r)}" target="_blank" rel="noopener">GitHub</a>`)])));
+  } else ['#launcherGates', '#launcherOld'].forEach(id => put(id, fail(tt('dl.failedLoadLauncher', 'Could not load the launcher versions'))));
 }
 
-function extensions(list) {
-  if (!list || !list.length) return '';
-  const n = list.length;
-  const label = tt(n === 1 ? 'dl.extOne' : 'dl.extMany', n === 1 ? '{n} compatible extension' : '{n} compatible extensions', { n });
-  const rows = list.map(e => `<div class="row"><div><b>${esc(e.version)}</b><div class="meta">${esc(e.description || '')}</div></div><div class="btns">${buttons(e.options || [], false, '')}</div></div>`).join('');
-  return `<details class="acc"><summary>${label}${CHEV}</summary><div class="list" style="box-shadow:none;border-radius:0">${rows}</div></details>`;
-}
-
-function liveCount(key, base) { return (Number(base) || 0) + (counts && counts[key] != null ? liveDelta(counts, baseline, key) : 0); }
-
-function renderPack(dl) {
-  const host = $('#packPanel');
-  if (!host || !dl) return;
-  const exts = (dl.extensions && dl.extensions.working) || [];
-  const latest = (dl.clients.working || []).map(c => {
-    const key = slug(c);
-    const mirrors = (c.mirrors || []).map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join('');
-    return `<article class="card rel rv in">
-      <div class="head"><span class="lbl"><i class="dot"></i>${tt('dl.tagLatest', c.tag || 'Latest')}</span><span class="tag">${esc(c.release)} · ${esc(c.size)} · <span data-dlcount="${esc(key)}" data-base="${c.downloads}">${nf(liveCount(key, c.downloads))}</span> ${tt('dl.downloadsWord', 'downloads')}</span></div>
-      <h3 class="v">${esc(c.version)}</h3>
-      <div class="btns">${buttons(c.options, true, key)}</div>
-      ${mirrors ? `<div class="mirrors"><span>${tt('dl.alsoAvailableOn', 'Also available on')}</span>${mirrors}</div>` : ''}
-      <div class="list" style="box-shadow:none;background:none;margin:8px -24px -24px;border-radius:0 0 20px 20px">${changelog(c.changelog)}${extensions(exts)}</div>
-    </article>`;
-  }).join('');
-  const legacy = (dl.clients.legacy || []).map(c => {
-    const key = slug(c);
-    return `<div class="row"><div><b>${esc(c.version)}</b><div class="meta">${esc(c.release || '')} · ${esc(c.size || '')} · <span data-dlcount="${esc(key)}" data-base="${c.downloads || 0}">${nf(liveCount(key, c.downloads))}</span> ${tt('dl.downloadsWord', 'downloads')}</div></div><div class="btns">${buttons(c.options, false, key)}</div></div>`;
-  }).join('');
-  host.innerHTML = `<h2 class="vh">${tt('dl.working', 'Working Versions')}</h2>${latest}<h3 style="margin:40px 0 16px;font-size:28px">${tt('dl.legacy', 'Legacy Versions')}</h3><div class="card list rv in">${legacy}</div>`;
-}
-
-function launcherFacts(rels) {
-  const r = rels && rels[0];
-  const a = r && (r.assets || []).find(x => /\.exe$/i.test(x.name));
-  if (!r || !a) return;
-  $$('[data-lv]').forEach(el => { el.textContent = r.tag_name; });
-  $$('[data-ls]').forEach(el => { el.textContent = MB(a.size); });
-  $$('[data-ld]').forEach(el => { el.textContent = new Date(r.published_at).toISOString().slice(0, 10); });
-}
-
-function renderLauncher(rels) {
-  launcherFacts(rels);
-  const host = $('#launcherPanel');
-  if (!host) return;
-  if (!rels || !rels.length) { host.innerHTML = `<p class="mut">${tt('dl.failedLoadLauncher', 'Failed to load launcher releases.')}</p>`; return; }
-  const row = (r, big) => {
-    const a = (r.assets || []).find(x => /\.exe$/i.test(x.name)) || (r.assets || [])[0];
-    if (!a) return '';
-    const btns = `${a.loot_url ? `<button type="button" class="btn ${big ? 'p lg' : 'g'}" data-go="${esc(a.loot_url)}" data-dl="launcher">LootLabs</button>` : ''}<button type="button" class="btn ${big && !a.loot_url ? 'p lg' : 'g'}" data-go="${esc(monetize(a.browser_download_url))}" data-dl="launcher">Linkvertise</button>`;
-    const gh = `https://github.com/Glacier-Client-BE/Glacier-Launcher/releases/tag/${encodeURIComponent(r.tag_name)}`;
-    const date = new Date(r.published_at).toISOString().slice(0, 10);
-    if (big) return `<article class="card rel feature"><div class="head"><span class="lbl"><i class="dot"></i>${tt('dl.tagLatest', 'Latest')} · Windows</span><span class="tag">${date} · ${MB(a.size)} · Windows</span></div><h3 class="v">Glacier Launcher ${esc(r.tag_name)}</h3><p>Install and launch Glacier on Windows, with the config editor, themes and auto-updates built in.</p><div class="btns">${btns}</div><div class="mirrors"><a href="${gh}" target="_blank" rel="noopener">${tt('dl.viewOnGithub', 'View on GitHub')}</a></div></article>`;
-    return `<div class="row"><div><b>Glacier Launcher ${esc(r.tag_name)}</b><div class="meta">${date} · ${MB(a.size)}</div></div><div class="btns">${btns}<a class="btn g" href="${gh}" target="_blank" rel="noopener">GitHub</a></div></div>`;
-  };
-  const [first, ...rest] = rels;
-  host.innerHTML = row(first, true) + (rest.length ? `<h3 style="margin:40px 0 16px;font-size:28px">${tt('dl.launcherReleases', 'Glacier Launcher Releases')}</h3><div class="card list">${rest.slice(0, 10).map(r => row(r, false)).join('')}</div>` : '');
+function facts(dl, rels) {
+  const set = (sel, v) => $$(sel).forEach(el => { el.textContent = v; });
+  if (dl) {
+    const latest = dl.clients.working[0];
+    set('[data-total-dl]', nf([...dl.clients.working, ...dl.clients.legacy].reduce((n, c) => n + liveCount(slug(c), c.downloads), 0)));
+    set('[data-pack-size]', latest.size);
+    set('[data-latest]', latest.version.replace(/^Glacier\s*/i, ''));
+    set('[data-latest-date]', latest.release);
+    set('[data-latest-dl]', nf(liveCount(slug(latest), latest.downloads)));
+  }
+  const r = rels && rels[0], a = r && exeOf(r);
+  if (a) { set('[data-lv]', r.tag_name); set('[data-ls]', MB(a.size)); set('[data-ld]', r.published_at.slice(0, 10)); }
 }
 
 async function liveCounts() {
   const [c, b] = await Promise.all([
     fetch(COUNTER_API + '/counts').then(r => (r.ok ? r.json() : {})).catch(() => ({})),
-    json('/assets/data/download-counts-baseline.json').then(x => x || {})
+    json('/assets/data/download-counts-baseline.json')
   ]);
   counts = c || {}; baseline = b || {};
 }
 
-function totals(dl) {
-  if (!dl) return;
-  const all = [...(dl.clients.working || []), ...(dl.clients.legacy || [])];
-  const total = all.reduce((n, c) => n + liveCount(slug(c), c.downloads), 0);
-  $$('[data-total-dl]').forEach(el => count(el, total, '+'));
-  const latest = (dl.clients.working || [])[0];
-  if (latest) {
-    $$('[data-pack-size]').forEach(el => { el.textContent = latest.size; });
-    $$('[data-latest]').forEach(el => { el.textContent = latest.version.replace(/^Glacier\s*/i, ''); });
-    $$('[data-latest-date]').forEach(el => { el.textContent = latest.release; });
-  }
-}
-
-function count(el, to, suffix = '') {
-  if (reduce || !('IntersectionObserver' in window)) { el.textContent = nf(to) + suffix; return; }
-  const run = () => {
-    const t0 = performance.now(), d = 1100;
-    const step = t => { const p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3); el.textContent = nf(Math.round(to * e)) + suffix; if (p < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  };
-  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); run(); } });
-  io.observe(el);
-}
-
+// The online count only appears once Discord has answered, so the page never claims "0 online".
 function discord() {
+  if (!$('[data-discord-line]')) return;
   fetch(`https://discord.com/api/guilds/${DISCORD_GUILD}/widget.json`).then(r => r.json()).then(d => {
-    if (d.presence_count === undefined) return;
+    if (!(d.presence_count > 0)) return;
     $$('[data-discord-online]').forEach(el => { el.textContent = nf(d.presence_count); });
+    $$('[data-discord-line]').forEach(el => { el.hidden = false; });
   }).catch(() => {});
 }
 
-function platform() {
-  const el = $('#plat');
-  if (!el) return;
+export function detectPlatform() {
   const ua = navigator.userAgent || '';
-  const H = [[/android/i, 'Android', 'Open the .mcpack with Minecraft to import it.'], [/iphone|ipad|ipod/i, 'iOS', 'Open the .mcpack in Minecraft to import it.'], [/windows/i, 'Windows', 'Double-click the .mcpack to import it.'], [/mac|linux/i, 'Desktop', 'Packs need Minecraft Bedrock. See Help for Mac and Linux.']];
-  const hit = H.find(([re]) => re.test(ua));
-  if (hit) { el.textContent = `Detected ${hit[1]} · ${hit[2]}`; el.hidden = false; }
+  if (/xbox|playstation|nintendo/i.test(ua)) return 'console';
+  if (/android/i.test(ua)) return 'android';
+  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'windows';
+}
+
+// Downloads: one set of tabs decides which file and which steps are on screen. /downloads/#launcher and /downloads/#pack still work.
+function chooser() {
+  const tabs = $$('[data-plat]');
+  const mine = detectPlatform();
+  if (!tabs.length) {
+    // Home: a phone cannot run the launcher, so there the pack is the main button.
+    const cta = $('#heroCta');
+    if (cta && mine !== 'windows') {
+      const pack = $('[data-for="pack"]', cta);
+      pack.classList.add('primary'); $('[data-for="windows"]', cta).classList.remove('primary'); cta.prepend(pack);
+    }
+    return;
+  }
+  const show = p => {
+    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plat === p)));
+    $$('[data-pane]').forEach(el => { el.hidden = !el.dataset.pane.split(' ').includes(p); });
+  };
+  const fromHash = () => {
+    const h = location.hash.slice(1);
+    if (h !== 'pack' && h !== 'launcher') return false;
+    show(h === 'launcher' ? 'windows' : mine === 'windows' ? 'android' : mine);
+    $('#choose').scrollIntoView({ block: 'start' });
+    return true;
+  };
+  tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.plat)));
+  addEventListener('hashchange', fromHash);
+  if (!fromHash()) show(mine);
 }
 
 function announce(dl) {
   const bar = $('#ann');
-  const latest = dl && (dl.clients.working || [])[0];
-  if (!bar || !latest) return;
-  const v = latest.version.replace(/^Glacier\s*/i, '');
+  if (!bar || !dl) return;
+  const v = dl.clients.working[0].version.replace(/^Glacier\s*/i, '');
   if (store.get('gc-ann') === v) return;
-  $('#annText').textContent = tt('toast.available', 'Glacier {version} is now available!', { version: v });
+  $('#annText').textContent = tt('toast.available', 'Glacier {version} is out', { version: v });
   bar.classList.add('on');
   $('#annClose').addEventListener('click', () => { bar.classList.remove('on'); store.set('gc-ann', v); });
 }
 
-// Download clicks: count them, then point to the next step.
-let lastScroll = -1e4;
-function trackClicks() {
-  window.addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
-  ['mouseover', 'mouseenter', 'pointerover', 'pointerenter'].forEach(t => window.addEventListener(t, e => { if (e.target.closest && e.target.closest('[data-go]')) e.stopPropagation(); }, true));
+// A gate opens only on a deliberate press: the finger goes down and up on the same button, hardly moves, and the page is not
+// scrolling when it lands. A finger that stops a moving page, or a swipe that starts on a button, never opens anything.
+const STILL_MS = 120, SLOP_PX = 10;
+function openGates() {
+  let press = null, lastScroll = -1e4;
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true, capture: true });
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-go]');
+    press = b && e.isPrimary ? { b, x: e.clientX, y: e.clientY, top: scrollY, moving: performance.now() - lastScroll < STILL_MS } : null;
+  }, { passive: true, capture: true });
+  document.addEventListener('pointercancel', () => { press = null; }, { passive: true, capture: true });
   document.addEventListener('click', e => {
-    const a = e.target.closest('[data-dl]');
-    if (!a) return;
-    // Gates open only on a real press, never on hover: they are buttons, not links, so no script can follow them early.
-    if (a.dataset.go) {
-      // A tap that lands while a scroll is still coasting is the finger stopping the page, not a press on the button.
-      if (!e.isTrusted || performance.now() - lastScroll < 450) return;
-      window.open(a.dataset.go, '_blank', 'noopener');
-    }
-    const key = a.dataset.dl;
-    if (key && /^v[0-9.]{1,10}$/.test(key)) { try { fetch(COUNTER_API + '/increment/' + key, { method: 'POST', keepalive: true }); } catch {} }
-    snack(`${tt('dl.next.lead', 'Download started!')} ${tt('dl.next.body', 'Next: import the .mcpack/.zip into Minecraft.')} <a href="/docs/#installation">${tt('dl.next.link', 'Install steps')}</a>`, 9000);
+    const b = e.target.closest('[data-go]');
+    if (!b) { if (e.target.closest('[data-retry]')) location.reload(); return; }
+    const p = press; press = null;
+    if (!e.isTrusted) return;
+    const keyboard = e.detail === 0;
+    if (!keyboard && (!p || p.b !== b || p.moving || Math.abs(scrollY - p.top) > SLOP_PX || Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLOP_PX)) return;
+    window.open(b.dataset.go, '_blank', 'noopener');
+    const key = b.dataset.dl;
+    if (/^v[0-9.]{1,10}$/.test(key)) fetch(COUNTER_API + '/increment/' + key, { method: 'POST', keepalive: true }).catch(() => {});
+    snack(key === 'launcher' ? 'Your download opened in a new tab' : `${tt('dl.next.lead', 'Your download opened in a new tab.')} ${tt('dl.next.body', 'Next, import the pack into Minecraft.')} <a href="/docs/#installation">${tt('dl.next.link', 'Install steps')}</a>`, 9000);
   });
 }
 
-function chooser() {
-  const links = $$('.choose a[href^="#"]');
-  if (!links.length || !('IntersectionObserver' in window)) return;
-  const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-25% 0px -60% 0px' });
-  links.map(a => $(a.getAttribute('href'))).filter(Boolean).forEach(t => spy.observe(t));
-}
-
 export async function initData() {
-  platform(); discord(); trackClicks(); chooser();
-  const [dl, rels] = await Promise.all([json('/assets/data/downloads.json'), json('/assets/data/launcher.json'), liveCounts()]);
-  const draw = () => { renderPack(dl); renderLauncher(rels); totals(dl); };
+  discord(); openGates(); chooser();
+  const [dl, rels] = await Promise.all([json('/assets/data/downloads.json'), json('/assets/data/launcher.json')]);
+  const draw = () => { render(dl, rels); facts(dl, rels); };
   draw(); announce(dl);
-  document.addEventListener('gc:langchange', () => { draw(); });
-  // live counts refresh the numbers in place
-  $$('[data-dlcount]').forEach(el => { el.textContent = nf(liveCount(el.dataset.dlcount, el.dataset.base)); });
+  document.addEventListener('gc:langchange', draw);
+  // The live counter is a separate service: it only refines numbers that are already on screen.
+  await liveCounts(); draw();
 }

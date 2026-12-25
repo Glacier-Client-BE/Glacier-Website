@@ -27,18 +27,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
-        rel="stylesheet" />
-    <!-- Same non-blocking Font Awesome load as the main site. -->
-    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-        onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript>
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    </noscript>
+    <!-- The preview draws Minecraft's own pixel type; everything else uses the site's fonts. -->
+    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <!-- Root-absolute so the one stylesheet resolves both here (deployed at the
          subdomain root) and at glacierclient.xyz/config/ during development. -->
     <link rel="stylesheet" href="/css/styles.css?v=20261115202833" />
     <link rel="stylesheet" href="editor.css?v=20261115202833" />
+    <link rel="stylesheet" href="revamp.css?v=20261225000000" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 </head>
 
@@ -51,22 +47,16 @@
             <a class="branding" href="https://glacierclient.xyz/">
                 <img src="/assets/logo.png" alt="Glacier Client Logo" class="logo-icon" width="34" height="34" />
                 <div class="branding-text">
-                    <div class="branding-title">Glacier Client</div>
-                    <div class="branding-sub">Config Editor</div>
+                    <div class="branding-title">Glacier</div>
                 </div>
                 <span class="version-pill" id="versionPill">v6</span>
             </a>
 
             <div class="top-bar-spacer"></div>
 
-            <!-- The main site's six destinations, in the same order, at the same
-                 widths — a seventh tab overflows the bar between 768px and the
-                 point the nav collapses. This page is identified by the
-                 branding sub-label and the page title instead. Links are
-                 absolute because the editor lives on its own subdomain. -->
             <nav class="nav-tabs" id="navMenu">
-                <a href="https://glacierclient.xyz/" class="nav-tab">Home</a>
-                <a href="https://glacierclient.xyz/features" class="nav-tab">Features</a>
+                <a href="https://glacierclient.xyz/features/" class="nav-tab">Features</a>
+                <a href="https://glacierclient.xyz/mods/" class="nav-tab">Mods</a>
                 <a href="https://glacierclient.xyz/downloads" class="nav-tab">Downloads</a>
                 <a href="https://glacierclient.xyz/community" class="nav-tab">Community</a>
                 <a href="https://glacierclient.xyz/docs" class="nav-tab">Help</a>
@@ -84,49 +74,10 @@
     </header>
 
     <main id="main-content" tabindex="-1">
-        <section class="hero" id="hero-section">
-            <div class="hero-container container">
-                <div class="hero-content">
-                    <h1 class="hero-title">Build your Glacier config. No JSON.</h1>
-                    <p class="hero-subtitle">Toggle modules, drag the HUD where you want it, and export a
-                        ready-to-import pack &mdash; no JSON editing required.</p>
-                    <div class="hero-buttons">
-                        <a href="#editorStart" class="btn btn-primary" id="heroStartBtn">
-                            <i class="fas fa-sliders-h" aria-hidden="true"></i> <span>Start editing</span>
-                        </a>
-                        <a href="https://glacierclient.xyz/downloads" class="btn btn-secondary">
-                            <i class="fas fa-download" aria-hidden="true"></i> <span>Get Glacier</span>
-                        </a>
-                    </div>
-                    <ul class="hero-trust" aria-label="Highlights">
-                        <li><i class="fas fa-eye" aria-hidden="true"></i> Live preview</li>
-                        <li><i class="fas fa-arrows-up-down-left-right" aria-hidden="true"></i> Drag the HUD</li>
-                        <li><i class="fas fa-file-export" aria-hidden="true"></i> One-click export</li>
-                    </ul>
-                </div>
-                <div class="hero-image hero-deck" id="heroMedia">
-                    <div class="hero-card" data-card="teaser" data-pos="back" role="button" tabindex="0" aria-label="Show the Glacier v7 teaser">
-                        <div class="hero-teaser" id="heroTeaser">
-                            <img src="https://i.ytimg.com/vi/vkaY68eebOA/maxresdefault.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async" />
-                        </div>
-                        <span class="hero-card-tag">v7 Teaser</span>
-                    </div>
-                    <div class="hero-card" data-card="tour" data-pos="front" role="button" tabindex="0" aria-label="Show the Glacier tour">
-                        <video class="hero-motion" src="/assets/hero-tour.mp4" poster="/assets/mod_menu.webp" width="1280" height="720"
-                            autoplay muted playsinline preload="auto"
-                            aria-label="Animated tour of the Glacier mod menu, start screen and pause screen"></video>
-                        <span class="hero-card-tag">Tour</span>
-                    </div>
-                    <button type="button" class="hero-media-toggle" aria-label="Pause video"><i class="fas fa-pause" aria-hidden="true"></i></button>
-                </div>
-            </div>
-        </section>
-
         <div class="container" id="editorStart">
 
-            <!-- Editor toolbar: everything that acts on the document lives here
-                 rather than in the header, so the header stays the site's. -->
             <div class="editor-toolbar">
+                <h1 class="editor-title">Config editor</h1>
                 <div class="editor-toolbar-group">
                     <span class="editor-toolbar-label">Client version</span>
                     <div class="version-tabs" id="versionTabs" role="group" aria-label="Config version"></div>
@@ -240,13 +191,15 @@
                     </div>
                     <div class="ws-preview-body" id="viewBody"></div>
                 </section>
+
+                <aside class="ws-settings" id="settingsPanel" aria-labelledby="settingsTitle" hidden>
+                    <h2 class="ws-settings-title" id="settingsTitle"></h2>
+                    <div class="scroll-body" id="settingsBody"></div>
+                </aside>
             </div>
 
-            <!-- Chapter pattern borrowed from the main site: a quiet, left-aligned
-                 header introduced by the accent-rule eyebrow. -->
             <div class="section-header subsection-header section-header--stacked">
-                <span class="subsection-eyebrow">Next steps</span>
-                <h2 class="section-title">Once you&rsquo;ve exported</h2>
+                <h2 class="section-title">After you export</h2>
                 <p class="section-subtitle">Drop the pack above Glacier in your resource pack list, or replace
                     <code>config.json</code> by hand.</p>
             </div>
@@ -285,8 +238,7 @@
                             height="38" />
                         <span class="brand-name">Glacier Client</span>
                     </a>
-                    <p class="footer-blurb">A free, lightweight resource pack client for Minecraft Bedrock Edition.
-                        37+ modules, zero performance impact.</p>
+                    <p class="footer-blurb">A free resource pack client for Minecraft Bedrock Edition, with 37 modules</p>
                     <nav class="footer-social" aria-label="Social media links">
                         <a href="https://discord.glacierclient.xyz/" class="social-link" target="_blank"
                             rel="noopener" aria-label="Discord"><i class="fab fa-discord" aria-hidden="true"></i></a>
@@ -295,7 +247,7 @@
                         <a href="https://youtube.com/@glacierclient" class="social-link" target="_blank"
                             rel="noopener" aria-label="YouTube"><i class="fab fa-youtube" aria-hidden="true"></i></a>
                         <a href="https://x.com/glacierclientbe" class="social-link" target="_blank" rel="noopener"
-                            aria-label="Twitter"><i class="fab fa-twitter" aria-hidden="true"></i></a>
+                            aria-label="X"><i class="fab fa-x-twitter" aria-hidden="true"></i></a>
                         <a href="https://www.instagram.com/glacierclientmcbe" class="social-link" target="_blank"
                             rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"
                                 aria-hidden="true"></i></a>
@@ -361,14 +313,10 @@
     <div class="editor-toast" id="toast" role="status" aria-live="polite"><i class="fas fa-check-circle" aria-hidden="true"></i><span
             id="toastMsg"></span></div>
 
-    <script type="module">
-        import { setupHeroMedia } from '/js/modules/heroMedia.js';
-        setupHeroMedia();
-    </script>
     <script src="jsonui.js?v=20261025200000"></script>
     <script src="hud-scene.js?v=20261025200000"></script>
     <script src="config-data.js?v=20261115202833"></script>
-    <script src="app.js?v=20261115202833"></script>
+    <script src="app.js?v=20261225000000"></script>
 </body>
 
 </html>

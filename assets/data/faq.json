@@ -3,7 +3,7 @@
         "id": "what-is-glacier",
         "category": "Getting Started",
         "question": "What is Glacier Client?",
-        "answer": "<p>Glacier Client is a free resource pack for Minecraft Bedrock Edition that adds a customizable HUD, a draggable mod menu with 37+ modules, and quality-of-life features, without modifying game logic or giving players an unfair advantage. It installs like any other resource pack and works on Mobile, PC, and Console.</p>"
+        "answer": "<p>Glacier Client is a free resource pack for Minecraft Bedrock Edition that adds a customizable HUD, a draggable mod menu with 37 modules, and quality-of-life features, without modifying game logic or giving players an unfair advantage. It installs like any other resource pack and works on Mobile, PC, and Console.</p>"
     },
     {
         "id": "is-free",
@@ -142,7 +142,7 @@
         "id": "data-collected",
         "category": "Legal & Privacy",
         "question": "What information does Glacier Client collect about me?",
-        "answer": "<p>Very little. Your configuration choices are stored locally on your own device and are never sent to us. The website only tracks anonymous, aggregate download counts to display version popularity, no personal data is attached to that count.</p><p>Full details are available in our <a href=\"/privacy\" data-section=\"privacy\">Privacy Policy</a>.</p>"
+        "answer": "<p>Very little. Your configuration choices are stored locally on your own device and are never sent to us. The website only tracks anonymous, aggregate download counts to display version popularity, no personal data is attached to that count.</p><p>The website also shows ads from Google, which may use cookies. You can read how that works, and how to opt out, in our privacy policy.</p><p>Full details are available in our <a href=\"/privacy\" data-section=\"privacy\">Privacy Policy</a>.</p>"
     },
     {
         "id": "donations-refundable",
