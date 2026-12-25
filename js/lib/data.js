@@ -1,6 +1,6 @@
 // Live data: downloads page, stats, Discord presence, announcement bar. Everything reads the JSON that the workflows keep fresh.
-import { $, $$, esc, json, nf, slug, liveDelta, monetize, store, tt, COUNTER_API, DISCORD_GUILD } from './util.js?v=20261115202833';
-import { snack } from './shell.js?v=20261115202833';
+import { $, $$, esc, json, nf, slug, liveDelta, monetize, store, tt, COUNTER_API, DISCORD_GUILD } from './util.js?v=20261225084937';
+import { snack } from './shell.js?v=20261225084937';
 
 const MB = n => (n / 1048576).toFixed(1) + ' MB';
 let counts = {}, baseline = {};

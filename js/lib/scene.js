@@ -1,5 +1,5 @@
 // Home scenes: the screenshot tabs, the 3D bear and click-to-play YouTube players.
-import { $, $$, reduce, fine, mk } from './util.js?v=20261115202833';
+import { $, $$, reduce, fine, mk } from './util.js?v=20261225084937';
 
 function tabs() {
   $$('[data-tabs]').forEach(root => {
