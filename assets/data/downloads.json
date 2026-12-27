@@ -6,7 +6,7 @@
         "tag": "Latest",
         "release": "2026-06-18",
         "size": "3.41 MB",
-        "downloads": 41641,
+        "downloads": 41693,
         "options": [
           {
             "name": "Download",
@@ -51,7 +51,7 @@
         "tag": "Archived",
         "release": "2026-03-08",
         "size": "3.38 MB",
-        "downloads": 18939,
+        "downloads": 18940,
         "options": [
           {
             "name": "Download",
@@ -85,7 +85,7 @@
         "tag": "Archived",
         "release": "2025-07-06",
         "size": "2.77 MB",
-        "downloads": 131590,
+        "downloads": 131591,
         "options": [
           {
             "name": "Linkvertise",
@@ -156,7 +156,7 @@
             "url": "https://loot-link.com/s?jZgmFpp9"
           }
         ],
-        "downloads": 2
+        "downloads": 3
       },
       {
         "version": "Glacier v1",
